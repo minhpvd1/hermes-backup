@@ -1,0 +1,241 @@
+{
+  "updatedAt": "2026-05-31T11:24:08.881Z",
+  "createdAt": "2026-05-31T11:24:08.881Z",
+  "id": "HdYfRK5kfXgPDIhc",
+  "name": "WF-08: Self-Heal & Auto-Restart",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "path": "hermes-self-heal",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "webhookId": "hermes-self-heal"
+    },
+    {
+      "id": "node-restart",
+      "name": "Restart Hermes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\ntry {\n  execSync('systemctl --user restart hermes-gateway.service', {\n    env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', XDG_RUNTIME_DIR: '/run/user/1000' }\n  });\n  return [{ json: { status: 'restart_issued', timestamp: new Date().toISOString() } }];\n} catch(e) {\n  return [{ json: { status: 'restart_error', error: e.message } }];\n}"
+      }
+    },
+    {
+      "id": "node-wait",
+      "name": "Wait 15s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "unit": "seconds",
+        "value": 15
+      },
+      "webhookId": "wait-hermes-self-heal"
+    },
+    {
+      "id": "node-check",
+      "name": "Check Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\ntry {\n  const result = execSync('systemctl --user is-active hermes-gateway.service', {\n    env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', XDG_RUNTIME_DIR: '/run/user/1000' }\n  }).toString().trim();\n  return [{ json: { active: result === 'active', status: result } }];\n} catch(e) {\n  return [{ json: { active: false, status: 'inactive', error: e.message } }];\n}"
+      }
+    },
+    {
+      "id": "node-if",
+      "name": "Is Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond1",
+              "leftValue": "={{ $json.active }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-tg-ok",
+      "name": "Telegram Success",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        180
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "\u2705 Hermes restarted successfully",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "abbe4658-b912-42eb-828b-3f9d553d05ec"
+    },
+    {
+      "id": "node-tg-fail",
+      "name": "Telegram Failure",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        420
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "\u274c Hermes restart FAILED - manual intervention needed",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "52db7690-1749-4c98-8c13-e892cffd5967"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Restart Hermes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restart Hermes": {
+      "main": [
+        [
+          {
+            "node": "Wait 15s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 15s": {
+      "main": [
+        [
+          {
+            "node": "Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status": {
+      "main": [
+        [
+          {
+            "node": "Is Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Active?": {
+      "main": [
+        [
+          {
+            "node": "Telegram Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "f39e2281-8610-4900-a365-ff1e83e6ecbe",
+  "activeVersionId": null,
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T11:24:08.881Z",
+      "createdAt": "2026-05-31T11:24:08.881Z",
+      "role": "workflow:owner",
+      "workflowId": "HdYfRK5kfXgPDIhc",
+      "projectId": "XVJgpXjOfYXnxyL0",
+      "project": {
+        "updatedAt": "2026-05-30T17:31:15.115Z",
+        "createdAt": "2026-05-30T17:29:39.159Z",
+        "id": "XVJgpXjOfYXnxyL0",
+        "name": "H\u1ed3 S\u1ef9 Ho\u00e0ng minhpvd8@gmail.com <minhpvd8@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "546ae519-ebb5-4c96-b784-249d7d2a14fc"
+      }
+    }
+  ],
+  "tags": [],
+  "parentFolder": null,
+  "activeVersion": null
+}
