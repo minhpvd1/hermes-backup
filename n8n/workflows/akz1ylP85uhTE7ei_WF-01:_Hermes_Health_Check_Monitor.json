@@ -1,0 +1,337 @@
+{
+  "updatedAt": "2026-05-31T11:15:04.708Z",
+  "createdAt": "2026-05-31T11:14:21.818Z",
+  "id": "akz1ylP85uhTE7ei",
+  "name": "WF-01: Hermes Health Check Monitor",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-schedule",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-check",
+      "name": "Run Health Checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\nconst results = [];\nlet hasError = false;\ntry {\n  const gw = execSync('systemctl --user is-active hermes-gateway.service 2>/dev/null || echo inactive').toString().trim();\n  const ok = gw === 'active';\n  results.push({ check: 'hermes_gateway', status: ok ? 'ok' : 'FAIL', value: gw });\n  if (!ok) hasError = true;\n} catch(e) { results.push({ check: 'hermes_gateway', status: 'ERROR', value: e.message }); hasError = true; }\ntry {\n  const n8n = execSync('docker inspect --format={{.State.Status}} ai_n8n 2>/dev/null || echo missing').toString().trim();\n  const ok = n8n === 'running';\n  results.push({ check: 'n8n_container', status: ok ? 'ok' : 'FAIL', value: n8n });\n  if (!ok) hasError = true;\n} catch(e) { results.push({ check: 'n8n_container', status: 'ERROR', value: e.message }); hasError = true; }\ntry {\n  const mem = execSync(\"awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo\").toString().trim();\n  const mb = parseInt(mem);\n  results.push({ check: 'memory_mb', status: mb > 512 ? 'ok' : 'WARN', value: mb });\n  if (mb <= 512) hasError = true;\n} catch(e) { results.push({ check: 'memory_mb', status: 'ERROR', value: e.message }); }\ntry {\n  const disk = execSync(\"df / | tail -1 | awk '{print $5}' | tr -d '%'\").toString().trim();\n  const pct = parseInt(disk);\n  results.push({ check: 'disk_pct', status: pct < 85 ? 'ok' : 'WARN', value: pct });\n  if (pct >= 85) hasError = true;\n} catch(e) { results.push({ check: 'disk_pct', status: 'ERROR', value: e.message }); }\ntry {\n  const load = execSync(\"cat /proc/loadavg | awk '{print $1}'\").toString().trim();\n  const la = parseFloat(load);\n  results.push({ check: 'load_avg', status: la < 16 ? 'ok' : 'WARN', value: la });\n} catch(e) { results.push({ check: 'load_avg', status: 'ERROR', value: e.message }); }\nreturn [{ json: { has_error: hasError, checks: results, timestamp: new Date().toISOString() } }];\n"
+      }
+    },
+    {
+      "id": "node-if",
+      "name": "Has Error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.has_error }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-alert",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nif (!data.has_error) return [{ json: { skip: true } }];\nconst lines = data.checks.filter(c => c.status !== 'ok').map(c => c.status + ' ' + c.check + ': ' + c.value);\nconst msg = '⚠️ Hermes Health Alert\\n' + new Date().toLocaleString('vi-VN') + '\\n\\n' + lines.join('\\n');\nreturn [{ json: { message: msg } }];\n"
+      }
+    },
+    {
+      "id": "node-telegram",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "0b54526a-6857-4ad1-8596-c265dd18d744"
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Run Health Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Health Checks": {
+      "main": [
+        [
+          {
+            "node": "Has Error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Error?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Every 5 Minutes": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "d1078c29-a14c-4054-955f-d9ac94c0b2ae",
+  "activeVersionId": "d1078c29-a14c-4054-955f-d9ac94c0b2ae",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T11:14:21.818Z",
+      "createdAt": "2026-05-31T11:14:21.818Z",
+      "role": "workflow:owner",
+      "workflowId": "akz1ylP85uhTE7ei",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T11:15:04.709Z",
+    "createdAt": "2026-05-31T11:15:04.709Z",
+    "versionId": "d1078c29-a14c-4054-955f-d9ac94c0b2ae",
+    "workflowId": "akz1ylP85uhTE7ei",
+    "nodes": [
+      {
+        "id": "node-schedule",
+        "name": "Every 5 Minutes",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes",
+                "minutesInterval": 5
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "node-check",
+        "name": "Run Health Checks",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const { execSync } = require('child_process');\nconst results = [];\nlet hasError = false;\ntry {\n  const gw = execSync('systemctl --user is-active hermes-gateway.service 2>/dev/null || echo inactive').toString().trim();\n  const ok = gw === 'active';\n  results.push({ check: 'hermes_gateway', status: ok ? 'ok' : 'FAIL', value: gw });\n  if (!ok) hasError = true;\n} catch(e) { results.push({ check: 'hermes_gateway', status: 'ERROR', value: e.message }); hasError = true; }\ntry {\n  const n8n = execSync('docker inspect --format={{.State.Status}} ai_n8n 2>/dev/null || echo missing').toString().trim();\n  const ok = n8n === 'running';\n  results.push({ check: 'n8n_container', status: ok ? 'ok' : 'FAIL', value: n8n });\n  if (!ok) hasError = true;\n} catch(e) { results.push({ check: 'n8n_container', status: 'ERROR', value: e.message }); hasError = true; }\ntry {\n  const mem = execSync(\"awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo\").toString().trim();\n  const mb = parseInt(mem);\n  results.push({ check: 'memory_mb', status: mb > 512 ? 'ok' : 'WARN', value: mb });\n  if (mb <= 512) hasError = true;\n} catch(e) { results.push({ check: 'memory_mb', status: 'ERROR', value: e.message }); }\ntry {\n  const disk = execSync(\"df / | tail -1 | awk '{print $5}' | tr -d '%'\").toString().trim();\n  const pct = parseInt(disk);\n  results.push({ check: 'disk_pct', status: pct < 85 ? 'ok' : 'WARN', value: pct });\n  if (pct >= 85) hasError = true;\n} catch(e) { results.push({ check: 'disk_pct', status: 'ERROR', value: e.message }); }\ntry {\n  const load = execSync(\"cat /proc/loadavg | awk '{print $1}'\").toString().trim();\n  const la = parseFloat(load);\n  results.push({ check: 'load_avg', status: la < 16 ? 'ok' : 'WARN', value: la });\n} catch(e) { results.push({ check: 'load_avg', status: 'ERROR', value: e.message }); }\nreturn [{ json: { has_error: hasError, checks: results, timestamp: new Date().toISOString() } }];\n"
+        }
+      },
+      {
+        "id": "node-if",
+        "name": "Has Error?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict"
+            },
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $json.has_error }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          }
+        }
+      },
+      {
+        "id": "node-alert",
+        "name": "Format Alert",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          200
+        ],
+        "parameters": {
+          "jsCode": "const data = $input.first().json;\nif (!data.has_error) return [{ json: { skip: true } }];\nconst lines = data.checks.filter(c => c.status !== 'ok').map(c => c.status + ' ' + c.check + ': ' + c.value);\nconst msg = '⚠️ Hermes Health Alert\\n' + new Date().toLocaleString('vi-VN') + '\\n\\n' + lines.join('\\n');\nreturn [{ json: { message: msg } }];\n"
+        }
+      },
+      {
+        "id": "node-telegram",
+        "name": "Send Telegram Alert",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1120,
+          200
+        ],
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "={{ $json.message }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "0b54526a-6857-4ad1-8596-c265dd18d744"
+      }
+    ],
+    "connections": {
+      "Every 5 Minutes": {
+        "main": [
+          [
+            {
+              "node": "Run Health Checks",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run Health Checks": {
+        "main": [
+          [
+            {
+              "node": "Has Error?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Error?": {
+        "main": [
+          [
+            {
+              "node": "Format Alert",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Format Alert": {
+        "main": [
+          [
+            {
+              "node": "Send Telegram Alert",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}
