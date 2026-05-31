@@ -1,0 +1,391 @@
+{
+  "updatedAt": "2026-05-31T12:00:24.997Z",
+  "createdAt": "2026-05-31T12:00:24.997Z",
+  "id": "uv0q6DFzI92jhCum",
+  "name": "WF-09: N8N Workflow Version Control",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-schedule",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst { execSync } = require('child_process');\nconst fs = require('fs');\n\n// Read API key from env file\nconst envContent = fs.readFileSync('/home/hoangminh/.hermes/.env', 'utf8');\nconst apiKeyLine = envContent.split('\\n').find(l => l.startsWith('N8N_API_KEY='));\nconst apiKey = apiKeyLine.split('=').slice(1).join('=').trim();\n\nconst result = execSync(`curl -s -H 'X-N8N-API-KEY: ${apiKey}' 'http://localhost:5678/api/v1/workflows?limit=100'`).toString();\nconst data = JSON.parse(result);\nconst workflows = data.data || [];\n\nreturn [{ json: { workflows, count: workflows.length } }];\n"
+      },
+      "id": "node-fetch",
+      "name": "Fetch Workflows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst { execSync } = require('child_process');\nconst fs = require('fs');\nconst path = require('path');\n\nconst backupDir = '/home/hoangminh/hermes-backup/n8n/workflows';\nexecSync(`mkdir -p ${backupDir}`);\n\nconst workflows = $input.first().json.workflows;\n\nfor (const wf of workflows) {\n  const safeName = (wf.name || 'unnamed').replace(/[^a-zA-Z0-9_\\-]/g, '_').substring(0, 50);\n  const filename = `${wf.id}_${safeName}.json`;\n  const filepath = path.join(backupDir, filename);\n  fs.writeFileSync(filepath, JSON.stringify(wf, null, 2));\n}\n\nreturn [{ json: { written: workflows.length, backupDir } }];\n"
+      },
+      "id": "node-write",
+      "name": "Write Workflow Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst { execSync, spawnSync } = require('child_process');\n\nconst repoDir = '/home/hoangminh/hermes-backup';\nconst timestamp = new Date().toISOString();\n\n// Stage all changes\nexecSync(`git -C ${repoDir} add -A`);\n\n// Check if there are staged changes\nconst diffResult = spawnSync('git', ['-C', repoDir, 'diff', '--cached', '--quiet']);\nconst hasChanges = diffResult.status !== 0;\n\nlet commitOutput = '';\nif (hasChanges) {\n  try {\n    commitOutput = execSync(`git -C ${repoDir} commit -m 'auto: n8n workflows backup ${timestamp}'`).toString().trim();\n    execSync(`git -C ${repoDir} push origin main`);\n  } catch (e) {\n    commitOutput = e.message;\n  }\n}\n\nreturn [{ json: { hasChanges, commitOutput, timestamp } }];\n"
+      },
+      "id": "node-git",
+      "name": "Git Commit & Push",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-changes",
+              "leftValue": "={{ $json.hasChanges }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if",
+      "name": "IF Has Changes",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "=✅ n8n workflows updated và pushed to GitHub\n\nTimestamp: {{ $('Git Commit & Push').item.json.timestamp }}\nCommit: {{ $('Git Commit & Push').item.json.commitOutput }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "node-telegram",
+      "name": "Telegram Notify",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "f1aecad7-157f-4bb4-b859-3ae788168ed9"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Workflows": {
+      "main": [
+        [
+          {
+            "node": "Write Workflow Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Workflow Files": {
+      "main": [
+        [
+          {
+            "node": "Git Commit & Push",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Git Commit & Push": {
+      "main": [
+        [
+          {
+            "node": "IF Has Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Has Changes": {
+      "main": [
+        [
+          {
+            "node": "Telegram Notify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "f833bf04-6f75-49d0-8b1d-918dc8188e21",
+  "activeVersionId": "f833bf04-6f75-49d0-8b1d-918dc8188e21",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:00:24.997Z",
+      "createdAt": "2026-05-31T12:00:24.997Z",
+      "role": "workflow:owner",
+      "workflowId": "uv0q6DFzI92jhCum",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:00:24.997Z",
+    "createdAt": "2026-05-31T12:00:24.997Z",
+    "versionId": "f833bf04-6f75-49d0-8b1d-918dc8188e21",
+    "workflowId": "uv0q6DFzI92jhCum",
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "hoursInterval": 6
+              }
+            ]
+          }
+        },
+        "id": "node-schedule",
+        "name": "Schedule Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "\nconst { execSync } = require('child_process');\nconst fs = require('fs');\n\n// Read API key from env file\nconst envContent = fs.readFileSync('/home/hoangminh/.hermes/.env', 'utf8');\nconst apiKeyLine = envContent.split('\\n').find(l => l.startsWith('N8N_API_KEY='));\nconst apiKey = apiKeyLine.split('=').slice(1).join('=').trim();\n\nconst result = execSync(`curl -s -H 'X-N8N-API-KEY: ${apiKey}' 'http://localhost:5678/api/v1/workflows?limit=100'`).toString();\nconst data = JSON.parse(result);\nconst workflows = data.data || [];\n\nreturn [{ json: { workflows, count: workflows.length } }];\n"
+        },
+        "id": "node-fetch",
+        "name": "Fetch Workflows",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "\nconst { execSync } = require('child_process');\nconst fs = require('fs');\nconst path = require('path');\n\nconst backupDir = '/home/hoangminh/hermes-backup/n8n/workflows';\nexecSync(`mkdir -p ${backupDir}`);\n\nconst workflows = $input.first().json.workflows;\n\nfor (const wf of workflows) {\n  const safeName = (wf.name || 'unnamed').replace(/[^a-zA-Z0-9_\\-]/g, '_').substring(0, 50);\n  const filename = `${wf.id}_${safeName}.json`;\n  const filepath = path.join(backupDir, filename);\n  fs.writeFileSync(filepath, JSON.stringify(wf, null, 2));\n}\n\nreturn [{ json: { written: workflows.length, backupDir } }];\n"
+        },
+        "id": "node-write",
+        "name": "Write Workflow Files",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          680,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "\nconst { execSync, spawnSync } = require('child_process');\n\nconst repoDir = '/home/hoangminh/hermes-backup';\nconst timestamp = new Date().toISOString();\n\n// Stage all changes\nexecSync(`git -C ${repoDir} add -A`);\n\n// Check if there are staged changes\nconst diffResult = spawnSync('git', ['-C', repoDir, 'diff', '--cached', '--quiet']);\nconst hasChanges = diffResult.status !== 0;\n\nlet commitOutput = '';\nif (hasChanges) {\n  try {\n    commitOutput = execSync(`git -C ${repoDir} commit -m 'auto: n8n workflows backup ${timestamp}'`).toString().trim();\n    execSync(`git -C ${repoDir} push origin main`);\n  } catch (e) {\n    commitOutput = e.message;\n  }\n}\n\nreturn [{ json: { hasChanges, commitOutput, timestamp } }];\n"
+        },
+        "id": "node-git",
+        "name": "Git Commit & Push",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict"
+            },
+            "conditions": [
+              {
+                "id": "cond-has-changes",
+                "leftValue": "={{ $json.hasChanges }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "node-if",
+        "name": "IF Has Changes",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          300
+        ]
+      },
+      {
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "=✅ n8n workflows updated và pushed to GitHub\n\nTimestamp: {{ $('Git Commit & Push').item.json.timestamp }}\nCommit: {{ $('Git Commit & Push').item.json.commitOutput }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "id": "node-telegram",
+        "name": "Telegram Notify",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1340,
+          200
+        ],
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "f1aecad7-157f-4bb4-b859-3ae788168ed9"
+      }
+    ],
+    "connections": {
+      "Schedule Trigger": {
+        "main": [
+          [
+            {
+              "node": "Fetch Workflows",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Workflows": {
+        "main": [
+          [
+            {
+              "node": "Write Workflow Files",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Workflow Files": {
+        "main": [
+          [
+            {
+              "node": "Git Commit & Push",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Git Commit & Push": {
+        "main": [
+          [
+            {
+              "node": "IF Has Changes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF Has Changes": {
+        "main": [
+          [
+            {
+              "node": "Telegram Notify",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

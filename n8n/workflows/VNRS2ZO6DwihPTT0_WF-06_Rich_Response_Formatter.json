@@ -1,0 +1,175 @@
+{
+  "updatedAt": "2026-05-31T12:12:38.058Z",
+  "createdAt": "2026-05-31T12:12:38.058Z",
+  "id": "VNRS2ZO6DwihPTT0",
+  "name": "WF-06: Rich Response Formatter",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wh-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "parameters": {
+        "path": "rich-formatter",
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "rich-formatter-001"
+    },
+    {
+      "id": "code-node",
+      "name": "Format Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst body = $input.first().json.body || $input.first().json;\nconst text = body.text || body.message || '';\n\nfunction formatText(t) {\n  let formatted = t;\n  const codeBlockCount = (formatted.match(/```/g) || []).length;\n  if (codeBlockCount % 2 !== 0) {\n    formatted += '\\n```';\n  }\n  return formatted;\n}\n\nfunction chunkText(t, maxLen) {\n  if (t.length <= maxLen) return [t];\n  const chunks = [];\n  let remaining = t;\n  while (remaining.length > 0) {\n    if (remaining.length <= maxLen) {\n      chunks.push(remaining);\n      break;\n    }\n    let splitAt = maxLen;\n    const newlineIdx = remaining.lastIndexOf('\\n', maxLen);\n    if (newlineIdx > maxLen * 0.5) {\n      splitAt = newlineIdx + 1;\n    }\n    chunks.push(remaining.substring(0, splitAt));\n    remaining = remaining.substring(splitAt);\n  }\n  return chunks;\n}\n\nconst CHUNK_SIZE = 3900;\nconst formatted = formatText(text);\nconst chunks = text.length > 4000 ? chunkText(formatted, CHUNK_SIZE) : [formatted];\n\nreturn [{\n  json: {\n    chunks: chunks,\n    count: chunks.length,\n    original_length: text.length\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "resp-node",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        750,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({chunks: $json.chunks, count: $json.count}) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Text": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "7321cf41-77d2-449c-8a91-da334f2b508f",
+  "activeVersionId": "7321cf41-77d2-449c-8a91-da334f2b508f",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:12:38.058Z",
+      "createdAt": "2026-05-31T12:12:38.058Z",
+      "role": "workflow:owner",
+      "workflowId": "VNRS2ZO6DwihPTT0",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:12:38.058Z",
+    "createdAt": "2026-05-31T12:12:38.058Z",
+    "versionId": "7321cf41-77d2-449c-8a91-da334f2b508f",
+    "workflowId": "VNRS2ZO6DwihPTT0",
+    "nodes": [
+      {
+        "id": "wh-node",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          250,
+          300
+        ],
+        "parameters": {
+          "path": "rich-formatter",
+          "httpMethod": "POST",
+          "responseMode": "responseNode"
+        },
+        "webhookId": "rich-formatter-001"
+      },
+      {
+        "id": "code-node",
+        "name": "Format Text",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          500,
+          300
+        ],
+        "parameters": {
+          "jsCode": "\nconst body = $input.first().json.body || $input.first().json;\nconst text = body.text || body.message || '';\n\nfunction formatText(t) {\n  let formatted = t;\n  const codeBlockCount = (formatted.match(/```/g) || []).length;\n  if (codeBlockCount % 2 !== 0) {\n    formatted += '\\n```';\n  }\n  return formatted;\n}\n\nfunction chunkText(t, maxLen) {\n  if (t.length <= maxLen) return [t];\n  const chunks = [];\n  let remaining = t;\n  while (remaining.length > 0) {\n    if (remaining.length <= maxLen) {\n      chunks.push(remaining);\n      break;\n    }\n    let splitAt = maxLen;\n    const newlineIdx = remaining.lastIndexOf('\\n', maxLen);\n    if (newlineIdx > maxLen * 0.5) {\n      splitAt = newlineIdx + 1;\n    }\n    chunks.push(remaining.substring(0, splitAt));\n    remaining = remaining.substring(splitAt);\n  }\n  return chunks;\n}\n\nconst CHUNK_SIZE = 3900;\nconst formatted = formatText(text);\nconst chunks = text.length > 4000 ? chunkText(formatted, CHUNK_SIZE) : [formatted];\n\nreturn [{\n  json: {\n    chunks: chunks,\n    count: chunks.length,\n    original_length: text.length\n  }\n}];\n"
+        }
+      },
+      {
+        "id": "resp-node",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          750,
+          300
+        ],
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({chunks: $json.chunks, count: $json.count}) }}"
+        }
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Format Text",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Text": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

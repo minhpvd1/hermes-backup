@@ -1,0 +1,383 @@
+{
+  "updatedAt": "2026-05-31T12:03:21.282Z",
+  "createdAt": "2026-05-31T12:03:21.282Z",
+  "id": "xdyQkWZCKd5Gu5A8",
+  "name": "WF-12: Daily Intelligence Briefing",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-schedule",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-hn",
+      "name": "Fetch HN Top Stories",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=5",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-format-hn",
+      "name": "Format HN Stories",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const hits = $input.first().json.hits || [];\nconst headlines = hits.map((h, i) => `${i+1}. ${h.title}`).join('\\n');\nreturn [{ json: { headlines, count: hits.length } }];"
+      }
+    },
+    {
+      "id": "node-hermes",
+      "name": "Hermes AI Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8642/v1/chat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"message\": \"Give a brief 3-sentence summary of AI and tech trends based on these headlines: \" + $json.headlines}",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-format-briefing",
+      "name": "Format Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const headlines = $('Format HN Stories').first().json.headlines;\nconst raw = $input.first().json;\nconst aiSummary = raw.response || raw.message || raw.content || raw.text || JSON.stringify(raw);\nconst now = new Date();\nconst dateStr = now.toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });\nconst msg = `🌅 *Daily Intelligence Briefing*\n📅 ${dateStr}\n\n📰 *Top 5 Hacker News Stories:*\n${headlines}\n\n🤖 *AI & Tech Trends Summary:*\n${aiSummary}\n\n_Powered by Hermes Agent_`;\nreturn [{ json: { message: msg } }];"
+      }
+    },
+    {
+      "id": "node-telegram",
+      "name": "Send Telegram Briefing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "webhookId": "1e57eef3-c4fc-4ab2-b796-b73dc71de9e1"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch HN Top Stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch HN Top Stories": {
+      "main": [
+        [
+          {
+            "node": "Format HN Stories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format HN Stories": {
+      "main": [
+        [
+          {
+            "node": "Hermes AI Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hermes AI Summary": {
+      "main": [
+        [
+          {
+            "node": "Format Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Briefing": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "1093a049-aa88-4796-ba14-9257032bcc41",
+  "activeVersionId": "1093a049-aa88-4796-ba14-9257032bcc41",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:03:21.282Z",
+      "createdAt": "2026-05-31T12:03:21.282Z",
+      "role": "workflow:owner",
+      "workflowId": "xdyQkWZCKd5Gu5A8",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:03:21.282Z",
+    "createdAt": "2026-05-31T12:03:21.282Z",
+    "versionId": "1093a049-aa88-4796-ba14-9257032bcc41",
+    "workflowId": "xdyQkWZCKd5Gu5A8",
+    "nodes": [
+      {
+        "id": "node-schedule",
+        "name": "Schedule Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 7 * * *"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "node-hn",
+        "name": "Fetch HN Top Stories",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "method": "GET",
+          "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=5",
+          "options": {}
+        }
+      },
+      {
+        "id": "node-format-hn",
+        "name": "Format HN Stories",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const hits = $input.first().json.hits || [];\nconst headlines = hits.map((h, i) => `${i+1}. ${h.title}`).join('\\n');\nreturn [{ json: { headlines, count: hits.length } }];"
+        }
+      },
+      {
+        "id": "node-hermes",
+        "name": "Hermes AI Summary",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          900,
+          300
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://localhost:8642/v1/chat",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={\"message\": \"Give a brief 3-sentence summary of AI and tech trends based on these headlines: \" + $json.headlines}",
+          "options": {}
+        }
+      },
+      {
+        "id": "node-format-briefing",
+        "name": "Format Briefing",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const headlines = $('Format HN Stories').first().json.headlines;\nconst raw = $input.first().json;\nconst aiSummary = raw.response || raw.message || raw.content || raw.text || JSON.stringify(raw);\nconst now = new Date();\nconst dateStr = now.toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });\nconst msg = `🌅 *Daily Intelligence Briefing*\n📅 ${dateStr}\n\n📰 *Top 5 Hacker News Stories:*\n${headlines}\n\n🤖 *AI & Tech Trends Summary:*\n${aiSummary}\n\n_Powered by Hermes Agent_`;\nreturn [{ json: { message: msg } }];"
+        }
+      },
+      {
+        "id": "node-telegram",
+        "name": "Send Telegram Briefing",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1340,
+          300
+        ],
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "={{ $json.message }}",
+          "additionalFields": {
+            "parse_mode": "Markdown"
+          }
+        },
+        "webhookId": "1e57eef3-c4fc-4ab2-b796-b73dc71de9e1"
+      }
+    ],
+    "connections": {
+      "Schedule Trigger": {
+        "main": [
+          [
+            {
+              "node": "Fetch HN Top Stories",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch HN Top Stories": {
+        "main": [
+          [
+            {
+              "node": "Format HN Stories",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format HN Stories": {
+        "main": [
+          [
+            {
+              "node": "Hermes AI Summary",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Hermes AI Summary": {
+        "main": [
+          [
+            {
+              "node": "Format Briefing",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Briefing": {
+        "main": [
+          [
+            {
+              "node": "Send Telegram Briefing",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

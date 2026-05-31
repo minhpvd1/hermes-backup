@@ -1,0 +1,329 @@
+{
+  "updatedAt": "2026-05-31T12:05:22.732Z",
+  "createdAt": "2026-05-31T12:05:22.732Z",
+  "id": "FvLwkJr1H94mV84u",
+  "name": "WF-03: Performance Metrics Tracker",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Collect Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const fs = require(\"fs\");\nconst { execSync } = require(\"child_process\");\nconst meminfo = fs.readFileSync(\"/proc/meminfo\", \"utf8\");\nlet memTotal = 0, memAvailable = 0;\nfor (const line of meminfo.split(\"\\n\")) {\n  if (line.startsWith(\"MemTotal:\")) memTotal = parseInt(line.split(/\\s+/)[1]);\n  else if (line.startsWith(\"MemAvailable:\")) memAvailable = parseInt(line.split(/\\s+/)[1]);\n}\nconst loadavg = fs.readFileSync(\"/proc/loadavg\", \"utf8\");\nconst load1 = parseFloat(loadavg.split(\" \")[0]);\nconst diskOut = execSync(\"df / | tail -1 | awk '{print \\$5}' | tr -d '%'\").toString().trim();\nconst diskPct = parseInt(diskOut);\nconst ramUsedPct = ((memTotal - memAvailable) / memTotal) * 100;\nconst timestamp = new Date().toISOString();\nreturn [{ json: { ramUsedPct, diskPct, load1, timestamp } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Check Thresholds",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ramUsedPct }}",
+              "rightValue": 85,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.diskPct }}",
+              "rightValue": 80,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.load1 }}",
+              "rightValue": 15,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "any"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Send Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "=🚨 *Performance Alert* [{{ $json.timestamp }}]\n\n💾 RAM: {{ $json.ramUsedPct.toFixed(1) }}% (>85%)\n💿 Disk: {{ $json.diskPct }}% (>80%)\n⚡ Load1: {{ $json.load1 }} (>15)\n\n⚠️ Threshold exceeded!",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "webhookId": "56729818-da35-4fc0-b7b6-af4f630973a9"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Collect Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Metrics": {
+      "main": [
+        [
+          {
+            "node": "Check Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Send Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "d1f956e9-bbf7-4bf1-a52a-4464970dd555",
+  "activeVersionId": "d1f956e9-bbf7-4bf1-a52a-4464970dd555",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:05:22.732Z",
+      "createdAt": "2026-05-31T12:05:22.732Z",
+      "role": "workflow:owner",
+      "workflowId": "FvLwkJr1H94mV84u",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:05:22.732Z",
+    "createdAt": "2026-05-31T12:05:22.732Z",
+    "versionId": "d1f956e9-bbf7-4bf1-a52a-4464970dd555",
+    "workflowId": "FvLwkJr1H94mV84u",
+    "nodes": [
+      {
+        "id": "n1",
+        "name": "Schedule Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.1,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes",
+                "minutesInterval": 10
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "name": "Collect Metrics",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const fs = require(\"fs\");\nconst { execSync } = require(\"child_process\");\nconst meminfo = fs.readFileSync(\"/proc/meminfo\", \"utf8\");\nlet memTotal = 0, memAvailable = 0;\nfor (const line of meminfo.split(\"\\n\")) {\n  if (line.startsWith(\"MemTotal:\")) memTotal = parseInt(line.split(/\\s+/)[1]);\n  else if (line.startsWith(\"MemAvailable:\")) memAvailable = parseInt(line.split(/\\s+/)[1]);\n}\nconst loadavg = fs.readFileSync(\"/proc/loadavg\", \"utf8\");\nconst load1 = parseFloat(loadavg.split(\" \")[0]);\nconst diskOut = execSync(\"df / | tail -1 | awk '{print \\$5}' | tr -d '%'\").toString().trim();\nconst diskPct = parseInt(diskOut);\nconst ramUsedPct = ((memTotal - memAvailable) / memTotal) * 100;\nconst timestamp = new Date().toISOString();\nreturn [{ json: { ramUsedPct, diskPct, load1, timestamp } }];"
+        }
+      },
+      {
+        "id": "n3",
+        "name": "Check Thresholds",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict"
+            },
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $json.ramUsedPct }}",
+                "rightValue": 85,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              },
+              {
+                "id": "c2",
+                "leftValue": "={{ $json.diskPct }}",
+                "rightValue": 80,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              },
+              {
+                "id": "c3",
+                "leftValue": "={{ $json.load1 }}",
+                "rightValue": 15,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ],
+            "combinator": "any"
+          }
+        }
+      },
+      {
+        "id": "n4",
+        "name": "Send Alert",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          900,
+          200
+        ],
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "=🚨 *Performance Alert* [{{ $json.timestamp }}]\n\n💾 RAM: {{ $json.ramUsedPct.toFixed(1) }}% (>85%)\n💿 Disk: {{ $json.diskPct }}% (>80%)\n⚡ Load1: {{ $json.load1 }} (>15)\n\n⚠️ Threshold exceeded!",
+          "additionalFields": {
+            "parse_mode": "Markdown"
+          }
+        },
+        "webhookId": "56729818-da35-4fc0-b7b6-af4f630973a9"
+      }
+    ],
+    "connections": {
+      "Schedule Trigger": {
+        "main": [
+          [
+            {
+              "node": "Collect Metrics",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collect Metrics": {
+        "main": [
+          [
+            {
+              "node": "Check Thresholds",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Thresholds": {
+        "main": [
+          [
+            {
+              "node": "Send Alert",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

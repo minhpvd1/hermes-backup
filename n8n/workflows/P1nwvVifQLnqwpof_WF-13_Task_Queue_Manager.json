@@ -1,0 +1,319 @@
+{
+  "updatedAt": "2026-05-31T12:13:17.252Z",
+  "createdAt": "2026-05-31T12:13:17.252Z",
+  "id": "P1nwvVifQLnqwpof",
+  "name": "WF-13: Task Queue Manager",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wh-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "parameters": {
+        "path": "task-queue",
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "task-queue-001"
+    },
+    {
+      "id": "queue-node",
+      "name": "Queue Task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst body = $input.first().json.body || $input.first().json;\nconst task = body.task || '';\nconst priority = body.priority || 'normal';\nconst callback_url = body.callback_url || '';\nconst task_id = Date.now().toString();\n\nreturn [{\n  json: {\n    task_id: task_id,\n    task: task,\n    priority: priority,\n    callback_url: callback_url,\n    status: 'queued',\n    timestamp: new Date().toISOString()\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "http-node",
+      "name": "Call Hermes API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        750,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8642/v1/chat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "prompt",
+              "value": "={{ $json.task }}"
+            },
+            {
+              "name": "session_id",
+              "value": "={{ 'task-' + $json.task_id }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "format-node",
+      "name": "Format Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst task_id = $('Queue Task').first().json.task_id;\nconst task = $('Queue Task').first().json.task;\nconst httpResponse = $input.first().json;\n\nlet result = '';\nif (httpResponse.response) {\n  result = httpResponse.response;\n} else if (httpResponse.message) {\n  result = httpResponse.message;\n} else if (httpResponse.content) {\n  result = httpResponse.content;\n} else {\n  result = JSON.stringify(httpResponse);\n}\n\nreturn [{\n  json: {\n    task_id: task_id,\n    status: 'completed',\n    result: result,\n    task: task,\n    completed_at: new Date().toISOString()\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "resp-node",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({task_id: $json.task_id, status: $json.status, result: $json.result}) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Queue Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Task": {
+      "main": [
+        [
+          {
+            "node": "Call Hermes API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Hermes API": {
+      "main": [
+        [
+          {
+            "node": "Format Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Result": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "6d4fe547-6ad2-4785-918d-fc331bc5f5dd",
+  "activeVersionId": "6d4fe547-6ad2-4785-918d-fc331bc5f5dd",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:13:17.252Z",
+      "createdAt": "2026-05-31T12:13:17.252Z",
+      "role": "workflow:owner",
+      "workflowId": "P1nwvVifQLnqwpof",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:13:17.252Z",
+    "createdAt": "2026-05-31T12:13:17.252Z",
+    "versionId": "6d4fe547-6ad2-4785-918d-fc331bc5f5dd",
+    "workflowId": "P1nwvVifQLnqwpof",
+    "nodes": [
+      {
+        "id": "wh-node",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          250,
+          300
+        ],
+        "parameters": {
+          "path": "task-queue",
+          "httpMethod": "POST",
+          "responseMode": "responseNode"
+        },
+        "webhookId": "task-queue-001"
+      },
+      {
+        "id": "queue-node",
+        "name": "Queue Task",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          500,
+          300
+        ],
+        "parameters": {
+          "jsCode": "\nconst body = $input.first().json.body || $input.first().json;\nconst task = body.task || '';\nconst priority = body.priority || 'normal';\nconst callback_url = body.callback_url || '';\nconst task_id = Date.now().toString();\n\nreturn [{\n  json: {\n    task_id: task_id,\n    task: task,\n    priority: priority,\n    callback_url: callback_url,\n    status: 'queued',\n    timestamp: new Date().toISOString()\n  }\n}];\n"
+        }
+      },
+      {
+        "id": "http-node",
+        "name": "Call Hermes API",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4,
+        "position": [
+          750,
+          300
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://localhost:8642/v1/chat",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "prompt",
+                "value": "={{ $json.task }}"
+              },
+              {
+                "name": "session_id",
+                "value": "={{ 'task-' + $json.task_id }}"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "format-node",
+        "name": "Format Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1000,
+          300
+        ],
+        "parameters": {
+          "jsCode": "\nconst task_id = $('Queue Task').first().json.task_id;\nconst task = $('Queue Task').first().json.task;\nconst httpResponse = $input.first().json;\n\nlet result = '';\nif (httpResponse.response) {\n  result = httpResponse.response;\n} else if (httpResponse.message) {\n  result = httpResponse.message;\n} else if (httpResponse.content) {\n  result = httpResponse.content;\n} else {\n  result = JSON.stringify(httpResponse);\n}\n\nreturn [{\n  json: {\n    task_id: task_id,\n    status: 'completed',\n    result: result,\n    task: task,\n    completed_at: new Date().toISOString()\n  }\n}];\n"
+        }
+      },
+      {
+        "id": "resp-node",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          1250,
+          300
+        ],
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({task_id: $json.task_id, status: $json.status, result: $json.result}) }}"
+        }
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Queue Task",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Queue Task": {
+        "main": [
+          [
+            {
+              "node": "Call Hermes API",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call Hermes API": {
+        "main": [
+          [
+            {
+              "node": "Format Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Result": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

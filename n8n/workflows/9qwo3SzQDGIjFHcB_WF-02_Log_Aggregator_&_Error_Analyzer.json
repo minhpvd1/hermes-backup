@@ -1,0 +1,337 @@
+{
+  "updatedAt": "2026-05-31T11:25:20.022Z",
+  "createdAt": "2026-05-31T11:25:20.022Z",
+  "id": "9qwo3SzQDGIjFHcB",
+  "name": "WF-02: Log Aggregator & Error Analyzer",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "name": "Read & Filter Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\ntry {\n  const raw = execSync('tail -100 /home/hoangminh/.hermes/logs/agent.log 2>/dev/null || echo \"\"').toString();\n  const lines = raw.split('\\n').filter(l => l.includes('ERROR') || l.includes('WARNING'));\n  return [{ json: { errors: lines, count: lines.length, hasErrors: lines.length > 0 } }];\n} catch(e) {\n  return [{ json: { errors: [], count: 0, hasErrors: false, readError: e.message } }];\n}"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Has Errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasErrors }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const { errors, count } = $input.first().json;\nconst preview = errors.slice(0, 10).join('\\n');\nconst more = count > 10 ? `\\n... and ${count - 10} more` : '';\nconst msg = `⚠️ Hermes Log Alert\\n\\nFound ${count} ERROR/WARNING in last 100 log lines:\\n\\n${preview}${more}\\n\\nTime: ${new Date().toISOString()}`;\nreturn [{ json: { text: msg } }];"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "f667c490-d8eb-430e-a78d-08b8f809b204"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read & Filter Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read & Filter Logs": {
+      "main": [
+        [
+          {
+            "node": "Has Errors?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Errors?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "fc001645-bcde-4ff6-9250-938203ebecf8",
+  "activeVersionId": "fc001645-bcde-4ff6-9250-938203ebecf8",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T11:25:20.022Z",
+      "createdAt": "2026-05-31T11:25:20.022Z",
+      "role": "workflow:owner",
+      "workflowId": "9qwo3SzQDGIjFHcB",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T11:25:20.022Z",
+    "createdAt": "2026-05-31T11:25:20.022Z",
+    "versionId": "fc001645-bcde-4ff6-9250-938203ebecf8",
+    "workflowId": "9qwo3SzQDGIjFHcB",
+    "nodes": [
+      {
+        "id": "n1",
+        "name": "Schedule Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes",
+                "minutesInterval": 30
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "name": "Read & Filter Logs",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const { execSync } = require('child_process');\ntry {\n  const raw = execSync('tail -100 /home/hoangminh/.hermes/logs/agent.log 2>/dev/null || echo \"\"').toString();\n  const lines = raw.split('\\n').filter(l => l.includes('ERROR') || l.includes('WARNING'));\n  return [{ json: { errors: lines, count: lines.length, hasErrors: lines.length > 0 } }];\n} catch(e) {\n  return [{ json: { errors: [], count: 0, hasErrors: false, readError: e.message } }];\n}"
+        }
+      },
+      {
+        "id": "n3",
+        "name": "Has Errors?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict"
+            },
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $json.hasErrors }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true"
+                }
+              }
+            ],
+            "combinator": "and"
+          }
+        }
+      },
+      {
+        "id": "n4",
+        "name": "Format Alert",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          200
+        ],
+        "parameters": {
+          "jsCode": "const { errors, count } = $input.first().json;\nconst preview = errors.slice(0, 10).join('\\n');\nconst more = count > 10 ? `\\n... and ${count - 10} more` : '';\nconst msg = `⚠️ Hermes Log Alert\\n\\nFound ${count} ERROR/WARNING in last 100 log lines:\\n\\n${preview}${more}\\n\\nTime: ${new Date().toISOString()}`;\nreturn [{ json: { text: msg } }];"
+        }
+      },
+      {
+        "id": "n5",
+        "name": "Telegram Alert",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1120,
+          200
+        ],
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "={{ $json.text }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "f667c490-d8eb-430e-a78d-08b8f809b204"
+      }
+    ],
+    "connections": {
+      "Schedule Trigger": {
+        "main": [
+          [
+            {
+              "node": "Read & Filter Logs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read & Filter Logs": {
+        "main": [
+          [
+            {
+              "node": "Has Errors?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Errors?": {
+        "main": [
+          [
+            {
+              "node": "Format Alert",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          []
+        ]
+      },
+      "Format Alert": {
+        "main": [
+          [
+            {
+              "node": "Telegram Alert",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

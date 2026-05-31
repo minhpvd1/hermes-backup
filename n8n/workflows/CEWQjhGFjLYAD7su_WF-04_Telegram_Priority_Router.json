@@ -1,0 +1,583 @@
+{
+  "updatedAt": "2026-05-31T11:24:53.543Z",
+  "createdAt": "2026-05-31T11:24:53.543Z",
+  "id": "CEWQjhGFjLYAD7su",
+  "name": "WF-04: Telegram Priority Router",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "path": "telegram-router",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "webhookId": "telegram-router"
+    },
+    {
+      "id": "n2",
+      "name": "Extract Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst msg = body.message || body;\nconst text = (msg.text || msg.prompt || '').trim();\nconst chat_id = String(msg.chat && msg.chat.id ? msg.chat.id : (msg.chat_id || '6039928210'));\nreturn [{ json: { text, chat_id } }];"
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Route Message",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "/status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "status"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.text }}",
+                    "rightValue": "/help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "help"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Check System Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        160
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\nconst chat_id = $input.first().json.chat_id;\ntry {\n  const gw = execSync('systemctl --user is-active hermes-gateway.service', {env:{...process.env,DBUS_SESSION_BUS_ADDRESS:'unix:path=/run/user/1000/bus',XDG_RUNTIME_DIR:'/run/user/1000'}}).toString().trim();\n  const msg = `ℹ️ System Status\\n\\nHermes Gateway: ${gw === 'active' ? '✅ active' : '❌ ' + gw}\\nTime: ${new Date().toISOString()}`;\n  return [{ json: { chat_id, text: msg } }];\n} catch(e) {\n  return [{ json: { chat_id, text: '❌ Error checking status: ' + e.message } }];\n}"
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Send Status Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        160
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "6b021e81-e8d4-4dd1-9227-b3ac00938c33"
+    },
+    {
+      "id": "n6",
+      "name": "Send Help Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "ℹ️ Hermes Bot Help\n\n/status - Check system status\n/help - Show this help\nAny other text - Chat with Hermes AI",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "b992acbe-0d83-4b5f-8dc4-44338cfd1cfe"
+    },
+    {
+      "id": "n7",
+      "name": "Call Hermes API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8642/v1/chat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: $json.text, session_id: $json.chat_id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Send AI Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        440
+      ],
+      "parameters": {
+        "chatId": "={{ $('Extract Message').first().json.chat_id }}",
+        "text": "={{ $json.response || $json.message || $json.content || JSON.stringify($json) }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "b6df6a67-c14b-4e04-9be2-2774c3dc6162"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message": {
+      "main": [
+        [
+          {
+            "node": "Route Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Message": {
+      "main": [
+        [
+          {
+            "node": "Check System Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Help Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call Hermes API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check System Status": {
+      "main": [
+        [
+          {
+            "node": "Send Status Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Hermes API": {
+      "main": [
+        [
+          {
+            "node": "Send AI Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "d8a4f3d8-2a0b-4811-845d-5d7dedc1050b",
+  "activeVersionId": "d8a4f3d8-2a0b-4811-845d-5d7dedc1050b",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T11:24:53.543Z",
+      "createdAt": "2026-05-31T11:24:53.543Z",
+      "role": "workflow:owner",
+      "workflowId": "CEWQjhGFjLYAD7su",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T11:24:53.543Z",
+    "createdAt": "2026-05-31T11:24:53.543Z",
+    "versionId": "d8a4f3d8-2a0b-4811-845d-5d7dedc1050b",
+    "workflowId": "CEWQjhGFjLYAD7su",
+    "nodes": [
+      {
+        "id": "n1",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "path": "telegram-router",
+          "httpMethod": "POST",
+          "responseMode": "onReceived",
+          "responseData": "allEntries"
+        },
+        "webhookId": "telegram-router"
+      },
+      {
+        "id": "n2",
+        "name": "Extract Message",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const body = $input.first().json;\nconst msg = body.message || body;\nconst text = (msg.text || msg.prompt || '').trim();\nconst chat_id = String(msg.chat && msg.chat.id ? msg.chat.id : (msg.chat_id || '6039928210'));\nreturn [{ json: { text, chat_id } }];"
+        }
+      },
+      {
+        "id": "n3",
+        "name": "Route Message",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "mode": "rules",
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": false,
+                    "leftValue": "",
+                    "typeValidation": "loose"
+                  },
+                  "conditions": [
+                    {
+                      "id": "r1",
+                      "leftValue": "={{ $json.text }}",
+                      "rightValue": "/status",
+                      "operator": {
+                        "type": "string",
+                        "operation": "contains"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "status"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": false,
+                    "leftValue": "",
+                    "typeValidation": "loose"
+                  },
+                  "conditions": [
+                    {
+                      "id": "r2",
+                      "leftValue": "={{ $json.text }}",
+                      "rightValue": "/help",
+                      "operator": {
+                        "type": "string",
+                        "operation": "contains"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "help"
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "n4",
+        "name": "Check System Status",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          160
+        ],
+        "parameters": {
+          "jsCode": "const { execSync } = require('child_process');\nconst chat_id = $input.first().json.chat_id;\ntry {\n  const gw = execSync('systemctl --user is-active hermes-gateway.service', {env:{...process.env,DBUS_SESSION_BUS_ADDRESS:'unix:path=/run/user/1000/bus',XDG_RUNTIME_DIR:'/run/user/1000'}}).toString().trim();\n  const msg = `ℹ️ System Status\\n\\nHermes Gateway: ${gw === 'active' ? '✅ active' : '❌ ' + gw}\\nTime: ${new Date().toISOString()}`;\n  return [{ json: { chat_id, text: msg } }];\n} catch(e) {\n  return [{ json: { chat_id, text: '❌ Error checking status: ' + e.message } }];\n}"
+        }
+      },
+      {
+        "id": "n5",
+        "name": "Send Status Reply",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1120,
+          160
+        ],
+        "parameters": {
+          "chatId": "={{ $json.chat_id }}",
+          "text": "={{ $json.text }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "6b021e81-e8d4-4dd1-9227-b3ac00938c33"
+      },
+      {
+        "id": "n6",
+        "name": "Send Help Reply",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          900,
+          300
+        ],
+        "parameters": {
+          "chatId": "={{ $json.chat_id }}",
+          "text": "ℹ️ Hermes Bot Help\n\n/status - Check system status\n/help - Show this help\nAny other text - Chat with Hermes AI",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "b992acbe-0d83-4b5f-8dc4-44338cfd1cfe"
+      },
+      {
+        "id": "n7",
+        "name": "Call Hermes API",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          900,
+          440
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://localhost:8642/v1/chat",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ prompt: $json.text, session_id: $json.chat_id }) }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "n8",
+        "name": "Send AI Reply",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1120,
+          440
+        ],
+        "parameters": {
+          "chatId": "={{ $('Extract Message').first().json.chat_id }}",
+          "text": "={{ $json.response || $json.message || $json.content || JSON.stringify($json) }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "b6df6a67-c14b-4e04-9be2-2774c3dc6162"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Extract Message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract Message": {
+        "main": [
+          [
+            {
+              "node": "Route Message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route Message": {
+        "main": [
+          [
+            {
+              "node": "Check System Status",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Send Help Reply",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call Hermes API",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check System Status": {
+        "main": [
+          [
+            {
+              "node": "Send Status Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call Hermes API": {
+        "main": [
+          [
+            {
+              "node": "Send AI Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

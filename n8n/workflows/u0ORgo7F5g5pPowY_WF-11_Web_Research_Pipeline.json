@@ -1,0 +1,339 @@
+{
+  "updatedAt": "2026-05-31T12:13:32.477Z",
+  "createdAt": "2026-05-31T12:02:34.726Z",
+  "id": "u0ORgo7F5g5pPowY",
+  "name": "WF-11: Web Research Pipeline",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "path": "research-pipeline",
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      },
+      "webhookId": "research-pipeline"
+    },
+    {
+      "id": "node-extract",
+      "name": "Extract Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst query = body.query || body.prompt || body.message || \"\";\nreturn [{ json: { query: query } }];"
+      }
+    },
+    {
+      "id": "node-http",
+      "name": "Hermes Research",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8642/v1/chat",
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={\"prompt\": \"Research: \" + $json.query, \"session_id\": \"research-\" + Date.now()}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "node-format",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nlet text = data.response || data.message || data.content || data.result || JSON.stringify(data, null, 2);\nreturn [{ json: { result: text, formatted: \"🔍 Research Result:\n\n\" + text } }];"
+      }
+    },
+    {
+      "id": "node-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { result: $json.result } }}"
+      }
+    },
+    {
+      "id": "node-telegram",
+      "name": "Telegram Notify",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        420
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "={{ $json.formatted }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "ac2e89e4-677d-4cc2-8e6a-8ab15309f52b"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Query": {
+      "main": [
+        [
+          {
+            "node": "Hermes Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hermes Research": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": null,
+  "versionId": "154edf60-6563-40b3-9a3f-d733b36e6023",
+  "activeVersionId": "154edf60-6563-40b3-9a3f-d733b36e6023",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T12:02:34.726Z",
+      "createdAt": "2026-05-31T12:02:34.726Z",
+      "role": "workflow:owner",
+      "workflowId": "u0ORgo7F5g5pPowY",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T12:13:32.478Z",
+    "createdAt": "2026-05-31T12:13:32.478Z",
+    "versionId": "154edf60-6563-40b3-9a3f-d733b36e6023",
+    "workflowId": "u0ORgo7F5g5pPowY",
+    "nodes": [
+      {
+        "id": "node-webhook",
+        "name": "Webhook",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "path": "research-pipeline",
+          "httpMethod": "POST",
+          "responseMode": "responseNode"
+        },
+        "webhookId": "research-pipeline"
+      },
+      {
+        "id": "node-extract",
+        "name": "Extract Query",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst query = body.query || body.prompt || body.message || \"\";\nreturn [{ json: { query: query } }];"
+        }
+      },
+      {
+        "id": "node-http",
+        "name": "Hermes Research",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://localhost:8642/v1/chat",
+          "sendBody": true,
+          "bodyContentType": "json",
+          "jsonBody": "={\"prompt\": \"Research: \" + $json.query, \"session_id\": \"research-\" + Date.now()}",
+          "options": {
+            "timeout": 120000
+          }
+        }
+      },
+      {
+        "id": "node-format",
+        "name": "Format Response",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const data = $input.first().json;\nlet text = data.response || data.message || data.content || data.result || JSON.stringify(data, null, 2);\nreturn [{ json: { result: text, formatted: \"🔍 Research Result:\n\n\" + text } }];"
+        }
+      },
+      {
+        "id": "node-respond",
+        "name": "Respond to Webhook",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1,
+        "position": [
+          1120,
+          200
+        ],
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ { result: $json.result } }}"
+        }
+      },
+      {
+        "id": "node-telegram",
+        "name": "Telegram Notify",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          1120,
+          420
+        ],
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "={{ $json.formatted }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "ac2e89e4-677d-4cc2-8e6a-8ab15309f52b"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Extract Query",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract Query": {
+        "main": [
+          [
+            {
+              "node": "Hermes Research",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Hermes Research": {
+        "main": [
+          [
+            {
+              "node": "Format Response",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Format Response": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Telegram Notify",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}

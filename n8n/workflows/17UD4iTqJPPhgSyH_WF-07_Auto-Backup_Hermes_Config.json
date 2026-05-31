@@ -1,0 +1,207 @@
+{
+  "updatedAt": "2026-05-31T11:15:04.926Z",
+  "createdAt": "2026-05-31T11:14:21.891Z",
+  "id": "17UD4iTqJPPhgSyH",
+  "name": "WF-07: Auto-Backup Hermes Config",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-schedule",
+      "name": "Daily 2AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24,
+              "triggerAtHour": 2,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-backup",
+      "name": "Run Backup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const { execSync } = require('child_process');\nconst results = [];\nconst ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);\nconst backupDir = '/home/hoangminh/hermes-backup';\ntry {\n  const wfResult = execSync('curl -s -H \"X-N8N-API-KEY: ***REDACTED***\" http://localhost:5678/api/v1/workflows').toString();\n  require('fs').writeFileSync(backupDir + '/n8n/workflows/latest.json', wfResult);\n  results.push('n8n workflows exported');\n} catch(e) { results.push('ERROR workflows: ' + e.message.slice(0,100)); }\ntry {\n  execSync('cp /home/hoangminh/.hermes/AGENTS.md ' + backupDir + '/hermes/config/AGENTS.md 2>/dev/null || true');\n  results.push('AGENTS.md copied');\n} catch(e) { results.push('ERROR agents: ' + e.message.slice(0,100)); }\ntry {\n  execSync('cd ' + backupDir + ' && git add -A && (git diff --cached --quiet || git commit -m \"backup: ' + ts + '\")', { env: { ...process.env, HOME: '/home/hoangminh' } });\n  execSync('cd ' + backupDir + ' && git push origin main 2>&1 || true', { env: { ...process.env, HOME: '/home/hoangminh' } });\n  results.push('git push done');\n} catch(e) { results.push('ERROR git: ' + e.message.slice(0,100)); }\nconst success = !results.some(r => r.startsWith('ERROR'));\nreturn [{ json: { results, timestamp: ts, success } }];\n"
+      }
+    },
+    {
+      "id": "node-telegram",
+      "name": "Report to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "chatId": "6039928210",
+        "text": "={{ $json.success ? '✅ Backup OK: ' + $json.timestamp : '❌ Backup FAILED\\n' + $json.results.join('\\n') }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "Tk5uQyXI01rgts9p",
+          "name": "Telegram Bot"
+        }
+      },
+      "webhookId": "a481cc81-41cc-45af-9fd3-69feb827cabd"
+    }
+  ],
+  "connections": {
+    "Daily 2AM": {
+      "main": [
+        [
+          {
+            "node": "Run Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Backup": {
+      "main": [
+        [
+          {
+            "node": "Report to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Daily 2AM": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "pinData": null,
+  "versionId": "410a16a1-e2c7-48ef-8773-fd5eb6000f97",
+  "activeVersionId": "410a16a1-e2c7-48ef-8773-fd5eb6000f97",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-05-31T11:14:21.891Z",
+      "createdAt": "2026-05-31T11:14:21.891Z",
+      "role": "workflow:owner",
+      "workflowId": "17UD4iTqJPPhgSyH",
+      "projectId": "XVJgpXjOfYXnxyL0"
+    }
+  ],
+  "activeVersion": {
+    "updatedAt": "2026-05-31T11:15:04.928Z",
+    "createdAt": "2026-05-31T11:15:04.928Z",
+    "versionId": "410a16a1-e2c7-48ef-8773-fd5eb6000f97",
+    "workflowId": "17UD4iTqJPPhgSyH",
+    "nodes": [
+      {
+        "id": "node-schedule",
+        "name": "Daily 2AM",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "hoursInterval": 24,
+                "triggerAtHour": 2,
+                "triggerAtMinute": 0
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "node-backup",
+        "name": "Run Backup",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          300
+        ],
+        "parameters": {
+          "jsCode": "const { execSync } = require('child_process');\nconst results = [];\nconst ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);\nconst backupDir = '/home/hoangminh/hermes-backup';\ntry {\n  const wfResult = execSync('curl -s -H \"X-N8N-API-KEY: ***REDACTED***\" http://localhost:5678/api/v1/workflows').toString();\n  require('fs').writeFileSync(backupDir + '/n8n/workflows/latest.json', wfResult);\n  results.push('n8n workflows exported');\n} catch(e) { results.push('ERROR workflows: ' + e.message.slice(0,100)); }\ntry {\n  execSync('cp /home/hoangminh/.hermes/AGENTS.md ' + backupDir + '/hermes/config/AGENTS.md 2>/dev/null || true');\n  results.push('AGENTS.md copied');\n} catch(e) { results.push('ERROR agents: ' + e.message.slice(0,100)); }\ntry {\n  execSync('cd ' + backupDir + ' && git add -A && (git diff --cached --quiet || git commit -m \"backup: ' + ts + '\")', { env: { ...process.env, HOME: '/home/hoangminh' } });\n  execSync('cd ' + backupDir + ' && git push origin main 2>&1 || true', { env: { ...process.env, HOME: '/home/hoangminh' } });\n  results.push('git push done');\n} catch(e) { results.push('ERROR git: ' + e.message.slice(0,100)); }\nconst success = !results.some(r => r.startsWith('ERROR'));\nreturn [{ json: { results, timestamp: ts, success } }];\n"
+        }
+      },
+      {
+        "id": "node-telegram",
+        "name": "Report to Telegram",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          680,
+          300
+        ],
+        "parameters": {
+          "chatId": "6039928210",
+          "text": "={{ $json.success ? '✅ Backup OK: ' + $json.timestamp : '❌ Backup FAILED\\n' + $json.results.join('\\n') }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "telegramApi": {
+            "id": "Tk5uQyXI01rgts9p",
+            "name": "Telegram Bot"
+          }
+        },
+        "webhookId": "a481cc81-41cc-45af-9fd3-69feb827cabd"
+      }
+    ],
+    "connections": {
+      "Daily 2AM": {
+        "main": [
+          [
+            {
+              "node": "Run Backup",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run Backup": {
+        "main": [
+          [
+            {
+              "node": "Report to Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "authors": "Hồ Sỹ Hoàng minhpvd8@gmail.com",
+    "name": null,
+    "description": null,
+    "autosaved": false
+  },
+  "tags": []
+}
